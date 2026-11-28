@@ -3,7 +3,7 @@
 //  exam
 //
 //  Created by Phát Lê on 28/11/26.
-//  Qui uoc dat ten theo camel style
+//  Qui uoc dat ten theo camelStyle
 //
 
 #include <iostream>
@@ -67,8 +67,8 @@ template <class T> Node<T>* getNode(T x){
         exit(1);
     }
         
-    p-> data = x;
-    p-> next = nullptr;
+    p -> data = x;
+    p -> next = nullptr;
     return p;
 }
 // duyet danh sach voi ham xu ly duoc truyen vao
@@ -110,15 +110,64 @@ template <class T> void insertAfter(List<T>& list, Node<T>*q, Node<T>*p){
         list.tail = p;
 }
 
+// xoa phan tu dau
+template <class T> void removeHead(List<T>& list){
+    if(list.head == nullptr) return;
+    Node<T>* p = list.head;
+    list.head = list.head -> next;
+    delete p;
+    if(list.head == nullptr) list.tail = nullptr;
+}
+
+// xoa phan tu sau q
+template <class T> void removeAfter(List<T>& list, Node<T>* q){
+    if(q == nullptr) {
+        removeHead(list);
+        return;
+    }
+    Node<T>* p = q-> next;
+    if(p == nullptr) return;
+    q-> next = p -> next;
+    if(p == list.tail) list.tail = q;
+    delete p;
+}
+
+// xoa phan tu dau tien thoa man dieu kien
+template <class T, class P> bool removeNode(List<T>& list, P check){
+    Node<T>* q = nullptr;
+    Node<T>* p = list.head;
+    while(p != nullptr && !check(p-> data)){
+        q = p;
+        p = p -> next;
+    }
+    if(p == nullptr) return false;
+    removeAfter(list, q);
+    return true;
+}
+// tim kiem phan tu voi dieu kien la 1 ham nhan vao 1 Node.
+template <class T, class C> Node<T>* search(List<T>& list, C condition){
+    Node<T>*p = list.head;
+    while(p!= nullptr && !condition(p->data)){
+        p = p -> next;
+    }
+    return p;
+}
+
 template <class T> void clearList(List<T>& list){
     Node<T>* p;
     while(list.head != nullptr){
-        p = list.head;
-        list.head = list.head -> next;
-        delete p;
+        removeHead(list);
     }
-    list.tail = nullptr;
 }
+
+template <class T> int size(List<T>& list){
+    int count = 0;
+    duyet(list, [&](const T& ){ count ++;});
+    return count;
+}
+
+// implement thuat toan sap xep.
+
 
 
 typedef Node<BenhNhan> NodeBN;
