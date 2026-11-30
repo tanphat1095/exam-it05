@@ -15,6 +15,8 @@
 #include <cstdio>
 #include <sstream>
 #include <ctime>
+#include <cctype>
+#include <fstream>
 
 using namespace std;
 
@@ -22,14 +24,21 @@ using namespace std;
 const char BREAK_LINE = '\n';
 const int MIN_YEAR = 1900;
 const int MAX_YEAR = 2100;
+const int TM_YEAR_BASE = 1900;
 const string WHITESPACE_CHAR = " \t\r";
 const char SLASH = '/';
 const char ZERO = '0';
+const string GIOI_TINH[] = {"Nam", "Nu"};
 
 // danh cho viec sinh ma
 const string PREFIX_BN = "BN";
 const string PREFIX_PK = "PK";
 const int CODE_DIGITS = 4;
+
+// output file
+const string FILE_BENHNHAN = "benhnhan.txt";
+const string FILE_PHIEUKHAM = "phieukham.txt";
+const char SEPARATOR = '|';
 
 
 int codeNumber(const string& code, const string& prefix){
@@ -49,7 +58,7 @@ string makeCode(const string& prefix, int number){
 int getCurrentYear() {
     time_t now = time(nullptr);
     tm* ltm = localtime(&now);
-    return MIN_YEAR + ltm->tm_year;
+    return TM_YEAR_BASE + ltm->tm_year;
 }
 
 
@@ -239,8 +248,12 @@ string inputString(const string& message){
         size_t first = s.find_first_not_of(WHITESPACE_CHAR);
         if(first != string::npos){
             size_t last = s.find_last_not_of(WHITESPACE_CHAR);
-            return s.substr(first, last - first + 1);
+            string result = s.substr(first, last - first + 1);
+            if(result.find(SEPARATOR) == string::npos) return result;
+            cout << "Khong duoc chua ky tu '" << SEPARATOR << "'" << BREAK_LINE;
+            continue;
         }
+
        cout << "Khong duoc de trong" << BREAK_LINE;
     }
 }
@@ -260,11 +273,11 @@ template <size_t N> string inputString(const string& message, const string (&acc
     }
     hint += "): ";
     while(true){
-    string s = inputString(message + hint);
-    for(size_t i = 0; i < N; i++)
-        if(equalsIgnoreCase(s, acceptedValues[i])) return acceptedValues[i];
-    cout << "Gia tri khong hop le" << BREAK_LINE;
-}
+        string s = inputString(message + hint);
+        for(size_t i = 0; i < N; i++)
+            if(equalsIgnoreCase(s, acceptedValues[i])) return acceptedValues[i];
+        cout << "Gia tri khong hop le" << BREAK_LINE;
+    }
 }
 
 int inputInt(const string& message){
@@ -281,7 +294,7 @@ int inputInt(const string& message){
 
 bool inputBool(const string& message){
     while(true){
-        string s = inputString(message + " (y/N): ");
+        string s = inputString(message + " (y/n): ");
         if(s == "y" || s == "Y") return true;
         if(s == "n" || s == "N") return false;
         cout << "Chi nhap y hoac n" << BREAK_LINE;
@@ -480,6 +493,23 @@ NodePK* findPK(const ListPK& listPK, const string& maPK){
     return search(listPK, [&](const PhieuKham& k){ return k.maPK == maPK; });
 }
 
+bool normalizeCode(string& code){
+    if(code.empty()) return false;
+    for(size_t i = 0; i < code.size(); i++){
+        if(!isalnum((unsigned char)code[i])) return false;
+        code[i] = (char)toupper((unsigned char)code[i]);
+    }
+    return true;
+}
+
+string inputCode(const string& message){
+    while(true){
+        string s = inputString(message);
+        if(normalizeCode(s)) return s;
+        cout << "Ma chi gom chu va so, khong co khoang trang" << BREAK_LINE;
+    }
+}
+
 // INPUT DOI TUONG
 void inputBenhNhan(BenhNhan& b, const ListBN& listBN){
 //    while(true){
@@ -490,7 +520,7 @@ void inputBenhNhan(BenhNhan& b, const ListBN& listBN){
     b.maBN     = nextCode(listBN, PREFIX_BN, [](const BenhNhan& x){return x.maBN;});
     cout << "Ma BN: " << b.maBN << " (Auto generate)" << BREAK_LINE;
     b.hoTen    = inputString("Ho ten: ");
-    b.gioiTinh = inputString("Gioi tinh", {"Nam", "Nu"});
+    b.gioiTinh = inputString("Gioi tinh", GIOI_TINH);
     b.namSinh  = inputInt("Nam sinh: ", MIN_YEAR, getCurrentYear()); // gioi han nam sinh tu 1900 - now
     b.sdt      = inputString("SDT: ");
     b.diaChi   = inputString("Dia chi: ");
@@ -507,7 +537,7 @@ void inputPhieuKham(PhieuKham& k, const ListPK& listPK, const ListBN& listBN){
     k.maPK = nextCode(listPK, PREFIX_PK, [](const PhieuKham& x){ return x.maPK; });
     cout << "Ma PK: " << k.maPK << " (Auto generate)" << BREAK_LINE;
     while(true){
-        k.maBN = inputString("Ma BN: ");
+        k.maBN = inputCode("Ma BN: ");
         if(findBN(listBN, k.maBN) != nullptr) break;
         cout << "Khong co benh nhan nay" << BREAK_LINE;
     }
@@ -549,6 +579,146 @@ void inputListPK(ListPK& listPK, const ListBN& listBN){
     }
 }
 
+//====DOC/GHI FILE======//
+template <size_t N> bool splitLine(const string& line, string (&fields)[N]){
+    size_t count = 0;
+    string current;
+    for(char c : line){
+        if(c == SEPARATOR){
+            if(count >= N) return false;
+            fields[count++] = current;
+            current.clear();
+        } else if(c != '\r'){
+            current += c;
+        }
+    }
+    if(count >= N) return false;
+    fields[count++] = current;
+    return count == N;
+}
+
+bool parseInt(const string& s, int& value){
+    try{
+        size_t pos;
+        value = stoi(s, &pos);
+        return pos == s.size();
+    }catch(...){ return false; }
+}
+
+bool parseDouble(const string& s, double& value){
+    try{
+        size_t pos;
+        value = stod(s, &pos);
+        return pos == s.size() && value >= 0;
+    }catch(...){ return false; }
+}
+
+template <size_t N> string matchValue(const string& s, const string (&acceptedValues)[N]){
+    for(size_t i = 0; i < N; i++)
+        if(equalsIgnoreCase(s, acceptedValues[i])) return acceptedValues[i];
+    return "";
+}
+
+string toLine(const BenhNhan& b){
+    stringstream ss;
+    ss << b.maBN << SEPARATOR << b.hoTen << SEPARATOR << b.gioiTinh << SEPARATOR
+       << b.namSinh << SEPARATOR << b.sdt << SEPARATOR << b.diaChi << SEPARATOR
+       << (b.bhyt ? 1 : 0);
+    return ss.str();
+}
+bool parseLine(const string& line, BenhNhan& b){
+    string f[7];
+    if(!splitLine(line, f)) return false;
+    b.maBN = f[0];
+    if(!normalizeCode(b.maBN)) return false;
+    b.hoTen = f[1];
+    if(b.hoTen.empty()) return false;
+    b.gioiTinh = matchValue(f[2], GIOI_TINH);
+    if(b.gioiTinh.empty()) return false;
+    if(!parseInt(f[3], b.namSinh) || b.namSinh < MIN_YEAR || b.namSinh > getCurrentYear()) return false;
+    b.sdt = f[4];
+    b.diaChi = f[5];
+    if(f[6] != "0" && f[6] != "1") return false;
+    b.bhyt = (f[6] == "1");
+    return true;
+}
+
+
+string toLine(const PhieuKham& k){
+    stringstream ss;
+    ss << fixed << setprecision(2);
+    ss << k.maPK << SEPARATOR << k.maBN << SEPARATOR << k.bacSi << SEPARATOR
+       << k.khoa << SEPARATOR << k.chanDoan << SEPARATOR << k.ngayKham << SEPARATOR
+       << k.tienKham << SEPARATOR << k.tienThuoc;
+    return ss.str();
+}
+
+bool parseLine(const string& line, PhieuKham& k){
+    string f[8];
+    if(!splitLine(line, f)) return false;
+    k.maPK = f[0];
+    k.maBN = f[1];
+    if(!normalizeCode(k.maPK) || !normalizeCode(k.maBN)) return false;
+    k.bacSi = f[2];
+    k.khoa = f[3];
+    if(k.bacSi.empty() || k.khoa.empty()) return false;
+    k.chanDoan = f[4];
+    if(!parseInt(f[5], k.ngayKham)) return false;
+    if(!isValidDate(k.ngayKham % 100, k.ngayKham / 100 % 100, k.ngayKham / 10000)) return false;
+    if(!parseDouble(f[6], k.tienKham) || !parseDouble(f[7], k.tienThuoc)) return false;
+    return true;
+}
+
+template <class T> bool saveFile(const List<T>& list, const string& fileName){
+    ofstream out(fileName);
+    if(!out){
+        cout << "Khong mo duoc file " << fileName << BREAK_LINE;
+        return false;
+    }
+    Node<T>* p = list.head;
+    while(p != nullptr){
+        out << toLine(p->data) << BREAK_LINE;
+        p = p->next;
+    }
+    return true;
+}
+
+template <class T, class A> int loadFile(List<T>& list, const string& fileName, A accept){
+    ifstream in(fileName);
+    if(!in){
+        cout << "Chua co file " << fileName << BREAK_LINE;
+        return 0;
+    }
+    string line;
+    int lineNumber = 0, count = 0;
+    while(getline(in, line)){
+        lineNumber++;
+        if(line.empty() || line == "\r") continue;  // bo dong trong
+        T x;
+        if(!parseLine(line, x)){
+            cout << fileName << " dong " << lineNumber << ": sai dinh dang, bo qua" << BREAK_LINE;
+            continue;
+        }
+        if(!accept(x)){
+            cout << fileName << " dong " << lineNumber << ": vi pham rang buoc, bo qua" << BREAK_LINE;
+            continue;
+        }
+        insertLast(list, getNode(x));
+        count++;
+    }
+    return count;
+}
+
+void loadAll(ListBN& listBN, ListPK& listPK){
+    int nBN = loadFile(listBN, FILE_BENHNHAN, [&](const BenhNhan& b){
+        return findBN(listBN, b.maBN) == nullptr;
+    });
+    int nPK = loadFile(listPK, FILE_PHIEUKHAM, [&](const PhieuKham& k){
+        return findPK(listPK, k.maPK) == nullptr
+            && findBN(listBN, k.maBN) != nullptr;
+    });
+    cout << "Da doc " << nBN << " benh nhan, " << nPK << " phieu kham" << BREAK_LINE;
+}
 
 // ====MENU======//
 
@@ -574,7 +744,9 @@ void menuBenhNhan(ListBN& listBN){
     do {
         choice = showMenu("BENH NHAN", options);
         switch(choice){
-            case 1: inputListBN(listBN); break;
+            case 1: inputListBN(listBN);
+                    saveFile(listBN, FILE_BENHNHAN);
+                    break;
             case 2: printTable(listBN, HEADER_BN, COL_WIDTH_BN); break;
         }
         if(choice != 0) requestSuccess();
@@ -590,7 +762,9 @@ void menuPhieuKham(ListPK& listPK, const ListBN& listBN){
     do {
         choice = showMenu("PHIEU KHAM", options);
         switch(choice){
-            case 1: inputListPK(listPK, listBN); break;
+            case 1: inputListPK(listPK, listBN);
+                    saveFile(listPK, FILE_PHIEUKHAM);
+                    break;
             case 2: printTable(listPK, HEADER_PK, COL_WIDTH_PK); break;
         }
         if(choice != 0) requestSuccess();
@@ -606,6 +780,7 @@ int main(int argc, const char * argv[]) {
     ListPK listPK;
     init(listBN);
     init(listPK);
+    loadAll(listBN, listPK); // LOAD TU FILE LEN.
     
     // root menu
     const string options[] = {"Quan ly benh nhan","Quan ly phieu kham"};
