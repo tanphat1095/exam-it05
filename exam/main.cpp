@@ -786,9 +786,9 @@ void loadAll(ListBN& listBN, ListPK& listPK){
 // ====MENU======//
 void clearScreen(){
 #ifdef _WIN32
-    system("cls");
+    system("cls");//lenh clear cho window
 #else
-    system("clear");
+    system("clear"); // lenh clear cho mac hoac linux
 #endif
 }
 
@@ -886,6 +886,14 @@ void searchPKByMaBN(const ListPK& listPK){
     cout << "Tim thay " << n << " phieu kham" << BREAK_LINE;
 }
 
+void searchBNByBHYT(const ListBN& listBN){
+    bool coBHYT = inputBool("Tim benh nhan CO BHYT?");
+    int n = printTableIf(listBN, HEADER_BN, COL_WIDTH_BN, [&](const BenhNhan& b){
+        return b.bhyt == coBHYT;
+    });
+    cout << "Tim thay " << n << " benh nhan" << (coBHYT ? " co" : " khong co") << " BHYT" << BREAK_LINE;
+}
+
 
 // ====SAP XEP======//
 void sortBN(const ListBN& listBN){
@@ -943,7 +951,9 @@ void menuBenhNhan(ListBN& listBN, const ListPK& listPK){
         "Sua thong tin benh nhan",
         "Xoa benh nhan",
         "Tim benh nhan theo ten",
+        "Tim benh nhan theo BHYT",
         "Sap xep benh nhan"
+        
     };
     int choice;
     do {
@@ -956,7 +966,8 @@ void menuBenhNhan(ListBN& listBN, const ListPK& listPK){
             case 3: editBN(listBN); break;
             case 4: deleteBN(listBN, listPK); break;
             case 5: searchBNByName(listBN); break;
-            case 6: sortBN(listBN); break;
+            case 6: searchBNByBHYT(listBN); break;
+            case 7: sortBN(listBN); break;
         }
         if(choice != 0) requestSuccess();
     } while(choice != 0);
@@ -1065,6 +1076,47 @@ void printTongHop(const ListBN& listBN, const ListPK& listPK){
     printReportLine("Tuoi trung binh benh nhan", tuoiTB.str());
 }
 
+
+void menuTongTBDem(const ListBN& listBN, const ListPK& listPK){
+    const string options[] = {
+        "Dem so benh nhan",
+        "Dem so benh nhan co BHYT",
+        "Dem so phieu kham",
+        "Tong tien kham",
+        "Tong tien thuoc",
+        "Tong doanh thu",
+        "Doanh thu trung binh / phieu",
+        "Tuoi trung binh benh nhan",
+        "In tat ca (bao cao tong hop)"
+    };
+    int choice = showMenu("TONG / TRUNG BINH / DEM", options, "Chon yeu cau: ");
+    int soBN = size(listBN);
+    int soPK = size(listPK);
+    double doanhThu = sumOf(listPK, [](const PhieuKham& k){ return k.tienKham + k.tienThuoc; });
+    switch(choice){
+        case 1: printReportLine("So benh nhan", to_string(soBN)); break;
+        case 2: printReportLine("So benh nhan co BHYT",
+                    to_string(countIf(listBN, [](const BenhNhan& b){ return b.bhyt; }))); break;
+        case 3: printReportLine("So phieu kham", to_string(soPK)); break;
+        case 4: printReportLine("Tong tien kham",
+                    formatMoney(sumOf(listPK, [](const PhieuKham& k){ return k.tienKham; }))); break;
+        case 5: printReportLine("Tong tien thuoc",
+                    formatMoney(sumOf(listPK, [](const PhieuKham& k){ return k.tienThuoc; }))); break;
+        case 6: printReportLine("Tong doanh thu", formatMoney(doanhThu)); break;
+        case 7: printReportLine("Doanh thu trung binh / phieu",
+                    formatMoney(soPK > 0 ? doanhThu / soPK : 0)); break;
+        case 8: {
+            int namHienTai = getCurrentYear();
+            double tongTuoi = sumOf(listBN, [&](const BenhNhan& b){ return namHienTai - b.namSinh; });
+            stringstream tuoiTB;
+            tuoiTB << fixed << setprecision(1) << (soBN > 0 ? tongTuoi / soBN : 0);
+            printReportLine("Tuoi trung binh benh nhan", tuoiTB.str());
+            break;
+        }
+        case 9: printTongHop(listBN, listPK); break;
+    }
+}
+
 // ====THONG KE THEO DIEU KIEN======//
 
 // 1. so benh nhan theo gioi tinh
@@ -1158,7 +1210,7 @@ void menuThongKe(const ListBN& listBN, const ListPK& listPK){
         "Phieu kham co tong tien thap nhat",
         "Phieu kham gan day nhat",
         "Phieu kham lau nhat",
-        "Bao cao tong hop (tong / trung binh / dem)",
+        "Tong / trung binh / dem",
         "Thong ke theo dieu kien"
     };
     int choice;
@@ -1183,7 +1235,7 @@ void menuThongKe(const ListBN& listBN, const ListPK& listPK){
             case 6: printBest(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
                         return a.ngayKham < b.ngayKham;
                     }); break;
-            case 7: printTongHop(listBN, listPK); break;
+            case 7: menuTongTBDem(listBN, listPK); break;
             case 8: thongKeDieuKien(listBN, listPK); break;
         }
         if(choice != 0) requestSuccess();
