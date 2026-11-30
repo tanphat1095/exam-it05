@@ -1,2 +1,10 @@
-BN0001|nguyen van aab|Nam|2000|0979999999|dia chir 1|0
-BN0002|nguyen van c|Nam|2000|09000000|dia chi 2|0
+BN0001|Nguyen Van An|Nam|1985|0901234567|12 Le Loi, Q1|1
+BN0002|Tran Thi Binh|Nu|1992|0912345678|45 Hai Ba Trung, Q3|1
+BN0003|Le Hoang Cuong|Nam|2012|0923456789|7 Tran Hung Dao, Q5|0
+BN0004|Pham Thi Dung|Nu|1958|0934567890|88 Nguyen Trai, Q5|1
+BN0005|Hoang Van Em|Nam|1970|0945678901|23 Vo Van Tan, Q3|0
+BN0006|Vo Thi Phuong|Nu|2001|0956789012|102 CMT8, Q10|0
+BN0007|Dang Minh Quan|Nam|2019|0967890123|5 Phan Xich Long, PN|1
+BN0008|Bui Thi Hoa|Nu|1948|0978901234|66 Ly Thuong Kiet, Q10|1
+BN0009|Truong Gia Bao|Nam|2019|0989012345|19 Nguyen Hue, Q1|1
+BN0010|Do Thi Lan|Nu|1999|0990123456|30 Pasteur, Q3|0

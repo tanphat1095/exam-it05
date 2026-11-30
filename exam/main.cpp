@@ -29,6 +29,7 @@ const string WHITESPACE_CHAR = " \t\r";
 const char SLASH = '/';
 const char ZERO = '0';
 const string GIOI_TINH[] = {"Nam", "Nu"};
+const string KHOA[] = {"Noi", "Ngoai", "Nhi", "San", "Mat", "TMH", "RHM", "Da lieu"};
 const int MAX_ITEM_PER_TRAN = 100; // so item toi da co the them voi moi transaction.
 
 // danh cho viec sinh ma
@@ -225,6 +226,19 @@ template <class T> void swapItem(T& a, T& b){
     b = tmp;
 }
 
+template <class T, class G> double sumOf(const List<T>& list, G getValue){
+    double sum = 0;
+    duyet(list, [&](const T& x){ sum += getValue(x); });
+    return sum;
+}
+
+// dem so phan tu thoa dieu kien
+template <class T, class C> int countIf(const List<T>& list, C condition){
+    int count = 0;
+    duyet(list, [&](const T& x){ if(condition(x)) count++; });
+    return count;
+}
+
 // implement thuat toan sap xep.
 template <class T, class Cmp> void sortList(List<T>& list, Cmp compare){
     // interchange sort
@@ -389,6 +403,10 @@ string formatMoney(double x){
     return s;
 }
 
+double tongTien(const PhieuKham& k){
+    return k.tienKham + k.tienThuoc;
+}
+
 
 // quet lai toan bo danh sach de lay max code hien tai sau do + 1
 // con 1 cach khac la dung bien toan cuc nhung dong thoi phai ghi bien do ra file.
@@ -497,6 +515,31 @@ void printSorted(const List<T>& list, const string (&headers)[N], const int (&wi
     clearList(copy);// sau khi in ra console thi giai phong ban copy
 }
 
+
+//====Tim phan tu lon nhat/ nho nhat======//
+template <class T, class B> Node<T>* findBest(const List<T>& list, B better){
+    Node<T>* best = list.head;
+    Node<T>* p = list.head;
+    while(p != nullptr){
+        if(better(p->data, best->data)) best = p;
+        p = p->next;
+    }
+    return best;
+}
+
+template <class T, size_t N, class B>
+void printBest(const List<T>& list, const string (&headers)[N], const int (&widths)[N], B better){
+    Node<T>* best = findBest(list, better);
+    if(best == nullptr){
+        cout << "(Khong co du lieu)" << BREAK_LINE;
+        return;
+    }
+    T value = best->data;
+    printTableIf(list, headers, widths, [&](const T& x){
+        return !better(value, x) && !better(x, value);
+    });
+}
+
 // ====TIM THEO MA======//
 
 NodeBN* findBN(const ListBN& listBN, const string& maBN){
@@ -566,7 +609,7 @@ void inputPhieuKham(PhieuKham& k, const ListPK& listPK, const ListBN& listBN){
     cout << "Ma PK: " << k.maPK << " (Auto generate)" << BREAK_LINE;
     k.maBN      = inputMaBN(listBN);
     k.bacSi     = inputString("Bac si: ");
-    k.khoa      = inputString("Khoa: ");
+    k.khoa      = inputString("Khoa", KHOA);
     k.chanDoan  = inputString("Chan doan: ");
     k.ngayKham  = inputNgayKham();
     k.tienKham  = inputDouble("Tien kham: ");
@@ -680,7 +723,7 @@ bool parseLine(const string& line, PhieuKham& k){
     k.maBN = f[1];
     if(!normalizeCode(k.maPK) || !normalizeCode(k.maBN)) return false;
     k.bacSi = f[2];
-    k.khoa = f[3];
+    k.khoa = matchValue(f[3], KHOA);
     if(k.bacSi.empty() || k.khoa.empty()) return false;
     k.chanDoan = f[4];
     if(!parseInt(f[5], k.ngayKham)) return false;
@@ -881,10 +924,10 @@ void sortPK(const ListPK& listPK){
                     return a.ngayKham > b.ngayKham;
                 }); break;
         case 3: printSorted(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
-                    return a.tienKham + a.tienThuoc > b.tienKham + b.tienThuoc;
+                    return tongTien(a) > tongTien(b);
                 }); break;
         case 4: printSorted(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
-                    return a.tienKham + a.tienThuoc < b.tienKham + b.tienThuoc;
+                    return tongTien(a) < tongTien(b);
                 }); break;
     }
 }
@@ -937,7 +980,7 @@ void editPK(ListPK& listPK, const ListBN& listBN){
         switch(choice){
             case 1: k.maBN      = inputMaBN(listBN); break;
             case 2: k.bacSi     = inputString("Bac si: "); break;
-            case 3: k.khoa      = inputString("Khoa: "); break;
+            case 3: k.khoa      = inputString("Khoa", KHOA); break;
             case 4: k.chanDoan  = inputString("Chan doan: "); break;
             case 5: k.ngayKham  = inputNgayKham(); break;
             case 6: k.tienKham  = inputDouble("Tien kham: "); break;
@@ -993,6 +1036,160 @@ void menuPhieuKham(ListPK& listPK, const ListBN& listBN){
     } while(choice != 0);
 }
 
+
+void printReportLine(const string& label, const string& value){
+    cout << left << setw(32) << label << ": " << value << BREAK_LINE;
+}
+
+void printTongHop(const ListBN& listBN, const ListPK& listPK){
+    int soBN   = size(listBN);
+    int soPK   = size(listPK);
+    int soBHYT = countIf(listBN, [](const BenhNhan& b){ return b.bhyt; });
+    double tongTienKham  = sumOf(listPK, [](const PhieuKham& k){ return k.tienKham; });
+    double tongTienThuoc = sumOf(listPK, [](const PhieuKham& k){ return k.tienThuoc; });
+    double doanhThu      = tongTienKham + tongTienThuoc;
+    int namHienTai = getCurrentYear();
+    double tongTuoi = sumOf(listBN, [&](const BenhNhan& b){ return namHienTai - b.namSinh; });
+
+    stringstream tuoiTB;
+    tuoiTB << fixed << setprecision(1) << (soBN > 0 ? tongTuoi / soBN : 0);
+
+    cout << "========== BAO CAO TONG HOP ==========" << BREAK_LINE;
+    printReportLine("So benh nhan", to_string(soBN));
+    printReportLine("So benh nhan co BHYT", to_string(soBHYT));
+    printReportLine("So phieu kham", to_string(soPK));
+    printReportLine("Tong tien kham", formatMoney(tongTienKham));
+    printReportLine("Tong tien thuoc", formatMoney(tongTienThuoc));
+    printReportLine("Tong doanh thu", formatMoney(doanhThu));
+    printReportLine("Doanh thu trung binh / phieu", formatMoney(soPK > 0 ? doanhThu / soPK : 0));
+    printReportLine("Tuoi trung binh benh nhan", tuoiTB.str());
+}
+
+// ====THONG KE THEO DIEU KIEN======//
+
+// 1. so benh nhan theo gioi tinh
+void thongKeGioiTinh(const ListBN& listBN){
+    for(const string& gt : GIOI_TINH)
+        printReportLine(gt, to_string(countIf(listBN, [&](const BenhNhan& b){ return b.gioiTinh == gt; })));
+}
+
+// 2. so benh nhan theo nhom tuoi
+void thongKeNhomTuoi(const ListBN& listBN){
+    int nam = getCurrentYear();
+    printReportLine("Duoi 18 tuoi", to_string(countIf(listBN, [&](const BenhNhan& b){
+        return nam - b.namSinh < 18; })));
+    printReportLine("Tu 18 den 60 tuoi", to_string(countIf(listBN, [&](const BenhNhan& b){
+        return nam - b.namSinh >= 18 && nam - b.namSinh <= 60; })));
+    printReportLine("Tren 60 tuoi", to_string(countIf(listBN, [&](const BenhNhan& b){
+        return nam - b.namSinh > 60; })));
+}
+
+// 3. so phieu va doanh thu theo khoa
+void thongKeKhoa(const ListPK& listPK){
+    for(const string& khoa : KHOA){
+        int n = countIf(listPK, [&](const PhieuKham& k){ return k.khoa == khoa; });
+        double tien = sumOf(listPK, [&](const PhieuKham& k){ return k.khoa == khoa ? tongTien(k) : 0.0; });
+        printReportLine(khoa, to_string(n) + " phieu, " + formatMoney(tien));
+    }
+}
+// 4. so phieu va doanh thu tung thang cua 1 nam
+void thongKeThang(const ListPK& listPK){
+    int nam = inputInt("Nam can thong ke: ", MIN_YEAR, getCurrentYear());
+    for(int thang = 1; thang <= 12; thang++){
+        int yyyyMM = nam * 100 + thang;
+        int n = countIf(listPK, [&](const PhieuKham& k){ return k.ngayKham / 100 == yyyyMM; });
+        double tien = sumOf(listPK, [&](const PhieuKham& k){
+            return k.ngayKham / 100 == yyyyMM ? tongTien(k) : 0.0; });
+        printReportLine("Thang " + to_string(thang), to_string(n) + " phieu, " + formatMoney(tien));
+    }
+}
+
+// 5. so lan kham va tong chi phi cua tung benh nhan
+void thongKeBenhNhan(const ListBN& listBN, const ListPK& listPK){
+    NodeBN* p = listBN.head;
+    while(p != nullptr){
+        string ma = p->data.maBN;
+        int n = countPKOfBN(listPK, ma);
+        double tien = sumOf(listPK, [&](const PhieuKham& k){ return k.maBN == ma ? tongTien(k) : 0.0; });
+        printReportLine(ma + " - " + p->data.hoTen, to_string(n) + " lan, " + formatMoney(tien));
+        p = p->next;
+    }
+}
+
+// 6. phieu kham trong khoang ngay
+void thongKeKhoangNgay(const ListPK& listPK){
+    int tuNgay  = inputDate("Tu ngay");
+    int denNgay = inputDate("Den ngay");
+    if(tuNgay > denNgay) swapItem(tuNgay, denNgay);
+    int n = printTableIf(listPK, HEADER_PK, COL_WIDTH_PK, [&](const PhieuKham& k){
+        return k.ngayKham >= tuNgay && k.ngayKham <= denNgay; });
+    double tien = sumOf(listPK, [&](const PhieuKham& k){
+        return k.ngayKham >= tuNgay && k.ngayKham <= denNgay ? tongTien(k) : 0.0; });
+    printReportLine("So phieu kham", to_string(n));
+    printReportLine("Doanh thu", formatMoney(tien));
+}
+
+void thongKeDieuKien(const ListBN& listBN, const ListPK& listPK){
+    const string options[] = {
+        "So benh nhan theo gioi tinh",
+        "So benh nhan theo nhom tuoi",
+        "So phieu / doanh thu theo khoa",
+        "So phieu / doanh thu theo thang",
+        "So lan kham / chi phi theo benh nhan",
+        "Phieu kham trong khoang ngay"
+    };
+    int choice = showMenu("THONG KE THEO DIEU KIEN", options, "Chon loai thong ke: ");
+    switch(choice){
+        case 1: thongKeGioiTinh(listBN); break;
+        case 2: thongKeNhomTuoi(listBN); break;
+        case 3: thongKeKhoa(listPK); break;
+        case 4: thongKeThang(listPK); break;
+        case 5: thongKeBenhNhan(listBN, listPK); break;
+        case 6: thongKeKhoangNgay(listPK); break;
+    }
+}
+
+
+void menuThongKe(const ListBN& listBN, const ListPK& listPK){
+    const string options[] = {
+        "Benh nhan lon tuoi nhat",
+        "Benh nhan tre tuoi nhat",
+        "Phieu kham co tong tien cao nhat",
+        "Phieu kham co tong tien thap nhat",
+        "Phieu kham gan day nhat",
+        "Phieu kham lau nhat",
+        "Bao cao tong hop (tong / trung binh / dem)",
+        "Thong ke theo dieu kien"
+    };
+    int choice;
+    do {
+        choice = showMenu("THONG KE", options);
+        switch(choice){
+            case 1: printBest(listBN, HEADER_BN, COL_WIDTH_BN, [](const BenhNhan& a, const BenhNhan& b){
+                        return a.namSinh < b.namSinh;
+                    }); break;
+            case 2: printBest(listBN, HEADER_BN, COL_WIDTH_BN, [](const BenhNhan& a, const BenhNhan& b){
+                        return a.namSinh > b.namSinh;
+                    }); break;
+            case 3: printBest(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
+                        return a.tienKham + a.tienThuoc > b.tienKham + b.tienThuoc;
+                    }); break;
+            case 4: printBest(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
+                        return a.tienKham + a.tienThuoc < b.tienKham + b.tienThuoc;
+                    }); break;
+            case 5: printBest(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
+                        return a.ngayKham > b.ngayKham;
+                    }); break;
+            case 6: printBest(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
+                        return a.ngayKham < b.ngayKham;
+                    }); break;
+            case 7: printTongHop(listBN, listPK); break;
+            case 8: thongKeDieuKien(listBN, listPK); break;
+        }
+        if(choice != 0) requestSuccess();
+    } while(choice != 0);
+}
+
 int main(int argc, const char * argv[]) {
   
     // khoi tao danh sach.
@@ -1004,13 +1201,14 @@ int main(int argc, const char * argv[]) {
     loadAll(listBN, listPK); // LOAD TU FILE LEN.
     
     // root menu
-    const string options[] = {"Quan ly benh nhan","Quan ly phieu kham"};
+    const string options[] = {"Quan ly benh nhan", "Quan ly phieu kham", "Thong ke"};
     int choice;
     do {
         choice = showMenu("QUAN LY PHONG KHAM", options);
         switch(choice){
             case 1: menuBenhNhan(listBN, listPK); break;
             case 2: menuPhieuKham(listPK, listBN); break;
+            case 3: menuThongKe(listBN, listPK); break;
         }
     } while(choice != 0);
 
