@@ -730,16 +730,6 @@ void clearScreen(){
 #endif
 }
 
-//template <size_t N> int showMenu(const string& title, const string (&options)[N]){
-//    cout << BREAK_LINE << "========== " << title << " ==========" << BREAK_LINE;
-//    for(size_t i = 0; i < N; i++)
-//        cout << i + 1 << ". " << options[i] << BREAK_LINE;
-//    cout << "0. Quay lai / Thoat" << BREAK_LINE;
-//    int choice = inputInt("Chon chuc nang: ", 0, (int)N);
-//    clearScreen();
-//    return choice;
-//}
-
 template <size_t N> int showMenu(const string& title, const string (&options)[N], const string& optionMessage = "Chon chuc nang: "){
     cout << BREAK_LINE << "========== " << title << " ==========" << BREAK_LINE;
     for(size_t i = 0; i < N; i++)
@@ -764,7 +754,7 @@ void editBN(ListBN& listBN){
     int choice;
     do {
         printTableIf(listBN, HEADER_BN, COL_WIDTH_BN, [&](const BenhNhan& x){ return x.maBN == ma; });
-        choice = showMenu("SUA BENH NHAN " + ma, fields, "Chon thon tin can sua: ");
+        choice = showMenu("SUA BENH NHAN " + ma, fields, "Chon thong tin can sua: ");
         switch(choice){
             case 1: b.hoTen    = inputString("Ho ten: "); break;
             case 2: b.gioiTinh = inputString("Gioi tinh", GIOI_TINH); break;
@@ -781,16 +771,44 @@ void editBN(ListBN& listBN){
     }
 }
 
+int countPKOfBN(const ListPK& listPK, const string& maBN){
+    int count = 0;
+    duyet(listPK, [&](const PhieuKham& k){ if(k.maBN == maBN) count++; });
+    return count;
+}
+
+void deleteBN(ListBN& listBN, const ListPK& listPK){
+    string ma = inputCode("Nhap Ma BN can xoa: ");
+    if(findBN(listBN, ma) == nullptr){
+        cout << "Khong co benh nhan nay" << BREAK_LINE;
+        return;
+    }
+    int soPK = countPKOfBN(listPK, ma);
+    if(soPK > 0){
+        cout << "Benh nhan con " << soPK << " phieu kham, khong the xoa" << BREAK_LINE;
+        return;
+    }
+    printTableIf(listBN, HEADER_BN, COL_WIDTH_BN, [&](const BenhNhan& x){ return x.maBN == ma; });
+    if(!inputBool("Xac nhan xoa?")){
+        cout << "Da huy" << BREAK_LINE;
+        return;
+    }
+    removeNode(listBN, [&](const BenhNhan& b){ return b.maBN == ma; });
+    saveFile(listBN, FILE_BENHNHAN);
+    cout << "Da xoa benh nhan " << ma << BREAK_LINE;
+}
+
 
 void requestSuccess(){
     cout << "END REQUEST !!!" << BREAK_LINE;
 }
 
-void menuBenhNhan(ListBN& listBN){
+void menuBenhNhan(ListBN& listBN, const ListPK& listPK){
     const string options[] = {
         "Nhap danh sach benh nhan",
         "In danh sach benh nhan",
-        "Sua thong tin benh nhan"
+        "Sua thong tin benh nhan",
+        "Xoa benh nhan"
     };
     int choice;
     do {
@@ -801,6 +819,7 @@ void menuBenhNhan(ListBN& listBN){
                     break;
             case 2: printTable(listBN, HEADER_BN, COL_WIDTH_BN); break;
             case 3: editBN(listBN); break;
+            case 4: deleteBN(listBN, listPK); break;
         }
         if(choice != 0) requestSuccess();
     } while(choice != 0);
@@ -840,7 +859,7 @@ int main(int argc, const char * argv[]) {
     do {
         choice = showMenu("QUAN LY PHONG KHAM", options);
         switch(choice){
-            case 1: menuBenhNhan(listBN); break;
+            case 1: menuBenhNhan(listBN, listPK); break;
             case 2: menuPhieuKham(listPK, listBN); break;
         }
     } while(choice != 0);
