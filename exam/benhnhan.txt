@@ -1,1 +1,2 @@
-BN0001|nguyen van a|Nam|2000|0|dia chir 1|0
+BN0001|nguyen van aab|Nam|2000|0979999999|dia chir 1|0
+BN0002|benh nhan 1|Nu|2006|090000|dia chir 1|1

@@ -29,6 +29,7 @@ const string WHITESPACE_CHAR = " \t\r";
 const char SLASH = '/';
 const char ZERO = '0';
 const string GIOI_TINH[] = {"Nam", "Nu"};
+const int MAX_ITEM_PER_TRAN = 100; // so item toi da co the them voi moi transaction.
 
 // danh cho viec sinh ma
 const string PREFIX_BN = "BN";
@@ -556,7 +557,7 @@ void inputPhieuKham(PhieuKham& k, const ListPK& listPK, const ListBN& listBN){
 
 // ====INPUT DANH SACH======//
 void inputListBN(ListBN& listBN){
-    int n = inputInt("So benh nhan can nhap: ", 1, 9999);
+    int n = inputInt("So benh nhan can nhap: ", 1, MAX_ITEM_PER_TRAN);
     for(int i = 1; i <= n; i++){
         cout << "--- Benh nhan thu " << i << " ---" << BREAK_LINE;
         BenhNhan b;
@@ -570,7 +571,7 @@ void inputListPK(ListPK& listPK, const ListBN& listBN){
         cout << "Chua co benh nhan, hay nhap benh nhan truoc" << BREAK_LINE;
         return;
     }
-    int n = inputInt("So phieu kham can nhap: ", 1, 9999);
+    int n = inputInt("So phieu kham can nhap: ", 1, MAX_ITEM_PER_TRAN);
     for(int i = 1; i <= n; i++){
         cout << "--- Phieu kham thu " << i << " ---" << BREAK_LINE;
         PhieuKham k;
@@ -721,15 +722,65 @@ void loadAll(ListBN& listBN, ListPK& listPK){
 }
 
 // ====MENU======//
+void clearScreen(){
+#ifdef _WIN32
+    system("cls");
+#else
+    system("clear");
+#endif
+}
 
-template <size_t N>
-int showMenu(const string& title, const string (&options)[N]){
+//template <size_t N> int showMenu(const string& title, const string (&options)[N]){
+//    cout << BREAK_LINE << "========== " << title << " ==========" << BREAK_LINE;
+//    for(size_t i = 0; i < N; i++)
+//        cout << i + 1 << ". " << options[i] << BREAK_LINE;
+//    cout << "0. Quay lai / Thoat" << BREAK_LINE;
+//    int choice = inputInt("Chon chuc nang: ", 0, (int)N);
+//    clearScreen();
+//    return choice;
+//}
+
+template <size_t N> int showMenu(const string& title, const string (&options)[N], const string& optionMessage = "Chon chuc nang: "){
     cout << BREAK_LINE << "========== " << title << " ==========" << BREAK_LINE;
     for(size_t i = 0; i < N; i++)
         cout << i + 1 << ". " << options[i] << BREAK_LINE;
     cout << "0. Quay lai / Thoat" << BREAK_LINE;
-    return inputInt("Chon chuc nang: ", 0, (int)N);
+    int choice = inputInt(optionMessage, 0, (int)N);
+    clearScreen();
+    return choice;
 }
+
+// Do can dung lai ham showMenu nen phai dat ham nay o duoi showMenu, neu khong thi compile loi.
+void editBN(ListBN& listBN){
+    string ma = inputCode("Ma BN can sua: ");
+    NodeBN* p = findBN(listBN, ma);
+    if(p == nullptr){
+        cout << "Khong co benh nhan nay" << BREAK_LINE;
+        return;
+    }
+    BenhNhan& b = p -> data;
+    const string fields[] = {"Ho ten", "Gioi tinh", "Nam sinh", "SDT", "Dia chi", "BHYT"};
+    bool changed = false;
+    int choice;
+    do {
+        printTableIf(listBN, HEADER_BN, COL_WIDTH_BN, [&](const BenhNhan& x){ return x.maBN == ma; });
+        choice = showMenu("SUA BENH NHAN " + ma, fields, "Chon thon tin can sua: ");
+        switch(choice){
+            case 1: b.hoTen    = inputString("Ho ten: "); break;
+            case 2: b.gioiTinh = inputString("Gioi tinh", GIOI_TINH); break;
+            case 3: b.namSinh  = inputInt("Nam sinh: ", MIN_YEAR, getCurrentYear()); break;
+            case 4: b.sdt      = inputString("SDT: "); break;
+            case 5: b.diaChi   = inputString("Dia chi: "); break;
+            case 6: b.bhyt     = inputBool("Co BHYT?"); break;
+        }
+        if(choice != 0) changed = true;
+    } while(choice != 0);
+    if(changed){
+        saveFile(listBN, FILE_BENHNHAN);
+        cout << "Da luu thay doi" << BREAK_LINE;
+    }
+}
+
 
 void requestSuccess(){
     cout << "END REQUEST !!!" << BREAK_LINE;
@@ -738,7 +789,8 @@ void requestSuccess(){
 void menuBenhNhan(ListBN& listBN){
     const string options[] = {
         "Nhap danh sach benh nhan",
-        "In danh sach benh nhan"
+        "In danh sach benh nhan",
+        "Sua thong tin benh nhan"
     };
     int choice;
     do {
@@ -748,6 +800,7 @@ void menuBenhNhan(ListBN& listBN){
                     saveFile(listBN, FILE_BENHNHAN);
                     break;
             case 2: printTable(listBN, HEADER_BN, COL_WIDTH_BN); break;
+            case 3: editBN(listBN); break;
         }
         if(choice != 0) requestSuccess();
     } while(choice != 0);
@@ -771,8 +824,6 @@ void menuPhieuKham(ListPK& listPK, const ListBN& listBN){
     } while(choice != 0);
 }
 
-
-
 int main(int argc, const char * argv[]) {
   
     // khoi tao danh sach.
@@ -780,6 +831,7 @@ int main(int argc, const char * argv[]) {
     ListPK listPK;
     init(listBN);
     init(listPK);
+    // xem cac file nhu 1 loai database de luu tru du lieu cua phong kham.
     loadAll(listBN, listPK); // LOAD TU FILE LEN.
     
     // root menu
@@ -790,7 +842,7 @@ int main(int argc, const char * argv[]) {
         switch(choice){
             case 1: menuBenhNhan(listBN); break;
             case 2: menuPhieuKham(listPK, listBN); break;
-            }
+        }
     } while(choice != 0);
 
     clearList(listBN);
