@@ -14,12 +14,24 @@
 #include <cmath>
 #include <cstdio>
 #include <sstream>
+#include <ctime>
 
 using namespace std;
 
-
 // khai bao cac bien hang hay dung
 const char BREAK_LINE = '\n';
+const int MIN_YEAR = 1900;
+const int MAX_YEAR = 2100;
+const string WHITESPACE_CHAR = " \t\r";
+const char SLASH = '/';
+const char ZERO = '0';
+
+int getCurrentYear() {
+    time_t now = time(nullptr);
+    tm* ltm = localtime(&now);
+    return MIN_YEAR + ltm->tm_year;
+}
+
 
 // doi tuong
 
@@ -72,7 +84,7 @@ template <class T> void init(List<T>& list){
 
 // tao nut voi thanh phan du lieu x
 // Cac param co * thi do la pointer cua bien do.
-template <class T> Node<T>* getNode(T x){
+template <class T> Node<T>* getNode(const T& x){
     Node<T>* p = new (nothrow) Node<T>;
     if(p == nullptr){
         cout << "Khong du bo nho";
@@ -84,7 +96,7 @@ template <class T> Node<T>* getNode(T x){
     return p;
 }
 // duyet danh sach voi ham xu ly duoc truyen vao
-template <class T, class F> void duyet(List<T>& list, F action){
+template <class T, class F> void duyet(const List<T>& list, F action){
     Node<T>* p = list.head;
     while( p != nullptr){
         action(p-> data);
@@ -157,7 +169,7 @@ template <class T, class P> bool removeNode(List<T>& list, P check){
     return true;
 }
 // tim kiem phan tu voi dieu kien la 1 ham nhan vao 1 Node.
-template <class T, class C> Node<T>* search(List<T>& list, C condition){
+template <class T, class C> Node<T>* search(const List<T>& list, C condition){
     Node<T>*p = list.head;
     while(p!= nullptr && !condition(p->data)){
         p = p -> next;
@@ -166,15 +178,14 @@ template <class T, class C> Node<T>* search(List<T>& list, C condition){
 }
 
 template <class T> void clearList(List<T>& list){
-    Node<T>* p;
     while(list.head != nullptr){
         removeHead(list);
     }
 }
 
-template <class T> int size(List<T>& list){
+template <class T> int size(const List<T>& list){
     int count = 0;
-    duyet(list, [&]( T& ){ count ++;});
+    duyet(list, [&](const T& ){ count ++;});
     return count;
 }
 
@@ -205,38 +216,115 @@ string inputString(const string& message){
     while(true){
         cout << message;
         if(!getline(cin, s)) exit(0);
-        if(!s.empty()) return s;
-        cout << "Khong duoc de trong" << BREAK_LINE;
+        size_t first = s.find_first_not_of(WHITESPACE_CHAR);
+        if(first != string::npos){
+            size_t last = s.find_last_not_of(WHITESPACE_CHAR);
+            return s.substr(first, last - first + 1);
+        }
+       cout << "Khong duoc de trong" << BREAK_LINE;
     }
 }
 
+bool equalsIgnoreCase(const string& a, const string& b){
+    if(a.size() != b.size()) return false;
+    for(size_t i = 0; i < a.size(); i++)
+        if(tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return false;
+    return true;
+}
+
+template <size_t N> string inputString(const string& message, const string (&acceptedValues)[N]){
+    string hint = " (";
+    for(size_t i = 0; i < N; i++){
+        if(i > 0) hint += SLASH;
+        hint += acceptedValues[i];
+    }
+    hint += "): ";
+    while(true){
+    string s = inputString(message + hint);
+    for(size_t i = 0; i < N; i++)
+        if(equalsIgnoreCase(s, acceptedValues[i])) return acceptedValues[i];
+    cout << "Gia tri khong hop le" << BREAK_LINE;
+}
+}
+
 int inputInt(const string& message){
-    cout << message;
-    int value;
-    cin >> value;
-    return value;
+    while(true){
+        string s = inputString(message);
+        try{
+            size_t pos;
+            int value = stoi(s, &pos);
+            if(pos == s.size()) return value;
+        }catch(...){}
+        cout << "Phai nhap so nguyen " << BREAK_LINE;
+    }
 }
 
 bool inputBool(const string& message){
     while(true){
-        string s = inputString(message + "(y/N): ");
+        string s = inputString(message + " (y/N): ");
         if(s == "y" || s == "Y") return true;
-        else return false;
+        if(s == "n" || s == "N") return false;
+        cout << "Chi nhap y hoac n" << BREAK_LINE;
     }
 }
 
-int parseDateToInt(string& dateString){
-    int d, m, y = 0;
+// input int co gioi han min/max
+int inputInt(const string& message, int minValue, int maxValue){
+    while(true){
+        int value = inputInt(message);
+        if(value >= minValue && value <= maxValue) return value;
+        cout << "Phai tu " << minValue << " den " << maxValue << BREAK_LINE;
+    }
+}
+
+double inputDouble(const string& message){
+    while(true){
+        string s = inputString(message);
+        try{
+            size_t pos;
+            double value = stod(s, &pos);
+            if(pos == s.size() && value >= 0) return value;
+        }catch(...){}
+        cout << "Phai nhap so >= 0" << BREAK_LINE;
+    }
+}
+
+// kiem tra co phai nam nhuan hay khong.
+bool isLeapYear(int y){
+    return (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0);
+}
+// so ngay cua tung thang trong nam
+int daysInMonth(int m, int y){
+    const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if(m == 2 && isLeapYear(y)) return 29;
+    return days[m - 1];
+}
+// trong pham vi MIN_YEAR -> MAX_YEAR
+// 12 thang
+// so ngay tuong ung moi thang.
+bool isValidDate(int d, int m, int y){
+    if(y < MIN_YEAR || y > MAX_YEAR) return false;
+    if(m < 1 || m > 12) return false;
+    if(d < 1 || d > daysInMonth(m, y)) return false;
+    return true;
+}
+
+
+int parseDateToInt(const string& dateString){
+    int d, m, y;
     char slash1, slash2;
+    string rest;
     stringstream ss(dateString);
-    if(ss >> d >> slash1 >> m >> slash2 >> y)
-        return y * 10000 + m * 100 + d;
-    return 0;// sai dinh dang.
+    if(!(ss >> d >> slash1 >> m >> slash2 >> y)) return 0;
+    if(slash1 != SLASH || slash2 != SLASH) return 0;
+    if(ss >> rest) return 0;
+    if(!isValidDate(d, m, y)) return 0;
+    return y * 10000 + m * 100 + d;
 }
 
 int inputDate(const string& message){
     while(true){
-        string s = inputString(message + "(dd/MM/yyyy): ");
+        string s = inputString(message + " (dd/MM/yyyy): ");
         int dateInt = parseDateToInt(s);
         if(dateInt != 0)
             return dateInt;
@@ -245,16 +333,23 @@ int inputDate(const string& message){
     }
 }
 
-string parseDateIntToString(int dateInt){
+string formatDate(int dateInt){
     int y = dateInt / 10000;
     int m = (dateInt / 100) % 100;
     int d = dateInt % 100;
     stringstream ss;
-    ss << setw(2) << setfill('0') << d << "/"
-        << setw(2) << setfill('0') << m << "/"
-    << setw(4) << setfill('0') << y;
+    ss  << setw(2) << setfill(ZERO) << d << SLASH
+        << setw(2) << setfill(ZERO) << m << SLASH
+        << setw(4) << setfill(ZERO) << y;
     return ss.str();
  }
+
+string formatMoney(double x){
+    string s = to_string((long long)llround(x));
+    for(int i = (int)s.size() - 3; i > 0; i -= 3)
+        s.insert(i, ",");
+    return s;
+}
 
 typedef Node<BenhNhan>  NodeBN;
 typedef Node<PhieuKham> NodePK;
@@ -262,13 +357,232 @@ typedef List<BenhNhan>  ListBN;
 typedef List<PhieuKham> ListPK;
 
 
+//====PRINT TABLE=====//
+
+const int COL_COUNT_BN = 7;
+const string HEADER_BN[COL_COUNT_BN] = {"Ma BN", "Ho ten", "GT", "Nam sinh", "SDT", "Dia chi", "BHYT"};
+const int COL_WIDTH_BN[COL_COUNT_BN]    = { 6, 22, 4, 8, 11, 20, 5};
+
+const int COL_COUNT_PK = 9;
+const string HEADER_PK[COL_COUNT_PK] = {"Ma PK", "Ma BN", "Bac si", "Khoa", "Chan doan", "Ngay kham", "Tien kham", "Tien thuoc", "Tong"};
+const int COL_WIDTH_PK[COL_COUNT_PK]    = { 6, 6, 18, 12, 18, 10, 10, 10, 10};
+
+// in BenhNhan
+void toCells(const BenhNhan& b, string (&cells)[COL_COUNT_BN]){
+    cells[0] = b.maBN;
+    cells[1] = b.hoTen;
+    cells[2] = b.gioiTinh;
+    cells[3] = to_string(b.namSinh);
+    cells[4] = b.sdt;
+    cells[5] = b.diaChi;
+    cells[6] = b.bhyt ? "Co" : "Khong";
+}
+
+// in phieu kham
+void toCells(const PhieuKham& k, string (&cells)[COL_COUNT_PK]){
+    cells[0] = k.maPK;
+    cells[1] = k.maBN;
+    cells[2] = k.bacSi;
+    cells[3] = k.khoa;
+    cells[4] = k.chanDoan;
+    cells[5] = formatDate(k.ngayKham);
+    cells[6] = formatMoney(k.tienKham);
+    cells[7] = formatMoney(k.tienThuoc);
+    cells[8] = formatMoney(k.tienKham + k.tienThuoc);
+}
+
+
+template <size_t N> void printDivider(const int (&widths)[N]){
+    cout << "+";
+    for(size_t i = 0; i < N; i++) cout << string(widths[i] + 2, '-') << "+";
+    cout << BREAK_LINE;
+}
+
+template <size_t N> void printRow(const string (&cells)[N], const int (&widths)[N]){
+    cout << "|";
+    for(size_t i = 0; i < N; i++)
+        cout << " " << left << setw(widths[i]) << cells[i].substr(0, widths[i]) << " |";
+    cout << BREAK_LINE;
+}
+
+// in cac phan tu thoa dieu kien thanh bang, tra ve so dong da in
+template <class T, size_t N, class C>
+int printTableIf(const List<T>& list, const string (&headers)[N], const int (&widths)[N], C condition){
+    int count = 0;
+    string cells[N];
+    Node<T>* p = list.head;
+    while(p != nullptr){
+        if(condition(p->data)){
+            // chi in tieu de khi gap dong dau tien.
+            if(count == 0){
+                printDivider(widths);
+                printRow(headers, widths);
+                printDivider(widths);
+            }
+            toCells(p->data, cells);
+            printRow(cells, widths);
+            count++;
+        }
+        p = p->next;
+    }
+    if(count == 0) cout << "(Khong co du lieu)" << BREAK_LINE;
+    else printDivider(widths);
+    return count;
+}
+
+// in toan bo danh sach
+template <class T, size_t N>
+void printTable(const List<T>& list, const string (&headers)[N], const int (&widths)[N]){
+    printTableIf(list, headers, widths, [](const T&){ return true; });
+}
+
+// ====TIM THEO MA======//
+
+NodeBN* findBN(const ListBN& listBN, const string& maBN){
+    return search(listBN, [&](const BenhNhan& b){ return b.maBN == maBN; });
+}
+
+NodePK* findPK(const ListPK& listPK, const string& maPK){
+    return search(listPK, [&](const PhieuKham& k){ return k.maPK == maPK; });
+}
+
+// INPUT DOI TUONG
+void inputBenhNhan(BenhNhan& b, const ListBN& listBN){
+    while(true){
+        b.maBN = inputString("Ma BN: ");
+        if(findBN(listBN, b.maBN) == nullptr) break;
+        cout << "Ma BN da ton tai" << BREAK_LINE;
+    }
+    b.hoTen    = inputString("Ho ten: ");
+    b.gioiTinh = inputString("Gioi tinh", {"Nam", "Nu"});
+    b.namSinh  = inputInt("Nam sinh: ", MIN_YEAR, getCurrentYear()); // gioi han nam sinh tu 1900 - now
+    b.sdt      = inputString("SDT: ");
+    b.diaChi   = inputString("Dia chi: ");
+    b.bhyt     = inputBool("Co BHYT?");
+}
+
+void inputPhieuKham(PhieuKham& k, const ListPK& listPK, const ListBN& listBN){
+    while(true){
+        k.maPK = inputString("Ma PK: ");
+        if(findPK(listPK, k.maPK) == nullptr) break;
+        cout << "Ma PK da ton tai" << BREAK_LINE;
+    }
+    while(true){
+        k.maBN = inputString("Ma BN: ");
+        if(findBN(listBN, k.maBN) != nullptr) break;
+        cout << "Khong co benh nhan nay" << BREAK_LINE;
+    }
+    k.bacSi     = inputString("Bac si: ");
+    k.khoa      = inputString("Khoa: ");
+    k.chanDoan  = inputString("Chan doan: ");
+    while(true){
+        k.ngayKham = inputDate("Ngay kham");
+        if(k.ngayKham / 10000 <= getCurrentYear()) break;
+        cout << "Ngay kham khong duoc o tuong lai" << BREAK_LINE;
+    }
+    k.tienKham  = inputDouble("Tien kham: ");
+    k.tienThuoc = inputDouble("Tien thuoc: ");
+}
+
+
+// ====INPUT DANH SACH======//
+void inputListBN(ListBN& listBN){
+    int n = inputInt("So benh nhan can nhap: ", 1, 9999);
+    for(int i = 1; i <= n; i++){
+        cout << "--- Benh nhan thu " << i << " ---" << BREAK_LINE;
+        BenhNhan b;
+        inputBenhNhan(b, listBN);
+        insertLast(listBN, getNode(b));
+    }
+}
+
+void inputListPK(ListPK& listPK, const ListBN& listBN){
+    if(listBN.head == nullptr){
+        cout << "Chua co benh nhan, hay nhap benh nhan truoc" << BREAK_LINE;
+        return;
+    }
+    int n = inputInt("So phieu kham can nhap: ", 1, 9999);
+    for(int i = 1; i <= n; i++){
+        cout << "--- Phieu kham thu " << i << " ---" << BREAK_LINE;
+        PhieuKham k;
+        inputPhieuKham(k, listPK, listBN);
+        insertLast(listPK, getNode(k));
+    }
+}
+
+
+// ====MENU======//
+
+template <size_t N>
+int showMenu(const string& title, const string (&options)[N]){
+    cout << BREAK_LINE << "========== " << title << " ==========" << BREAK_LINE;
+    for(size_t i = 0; i < N; i++)
+        cout << i + 1 << ". " << options[i] << BREAK_LINE;
+    cout << "0. Quay lai / Thoat" << BREAK_LINE;
+    return inputInt("Chon chuc nang: ", 0, (int)N);
+}
+
+void requestSuccess(){
+    cout << "END REQUEST !!!" << BREAK_LINE;
+}
+
+void menuBenhNhan(ListBN& listBN){
+    const string options[] = {
+        "Nhap danh sach benh nhan",
+        "In danh sach benh nhan"
+    };
+    int choice;
+    do {
+        choice = showMenu("BENH NHAN", options);
+        switch(choice){
+            case 1: inputListBN(listBN); break;
+            case 2: printTable(listBN, HEADER_BN, COL_WIDTH_BN); break;
+        }
+        if(choice != 0) requestSuccess();
+    } while(choice != 0);
+}
+
+void menuPhieuKham(ListPK& listPK, const ListBN& listBN){
+    const string options[] = {
+        "Nhap danh sach phieu kham",
+        "In danh sach phieu kham"
+    };
+    int choice;
+    do {
+        choice = showMenu("PHIEU KHAM", options);
+        switch(choice){
+            case 1: inputListPK(listPK, listBN); break;
+            case 2: printTable(listPK, HEADER_PK, COL_WIDTH_PK); break;
+        }
+        if(choice != 0) requestSuccess();
+    } while(choice != 0);
+}
+
+
+
 int main(int argc, const char * argv[]) {
   
-    string strValue = inputString("Nhap vao 1 chuoi: ");
-    int intVal = inputInt("Truyen vao gia tri Int: ");
-    bool boolVal = inputBool("Nhap vao gia tri bool");
-    int date = inputDate("Nhap vao gia tri ngay");
-    cout << BREAK_LINE << strValue << " " << intVal  << " " << (boolVal ? "y" : "n") << " " << parseDateIntToString(date);
+    // khoi tao danh sach.
+    ListBN listBN;
+    ListPK listPK;
+    init(listBN);
+    init(listPK);
+    
+    // root menu
+    const string options[] = {"Quan ly benh nhan","Quan ly phieu kham"};
+    int choice;
+    do {
+        choice = showMenu("QUAN LY PHONG KHAM", options);
+        switch(choice){
+            case 1: menuBenhNhan(listBN); break;
+            case 2: menuPhieuKham(listPK, listBN); break;
+            }
+    } while(choice != 0);
+
+    clearList(listBN);
+    clearList(listPK);
+    cout << "KET THUC CHUONG TRINH!" << BREAK_LINE;
+    
     return EXIT_SUCCESS;
 }
 
