@@ -26,6 +26,26 @@ const string WHITESPACE_CHAR = " \t\r";
 const char SLASH = '/';
 const char ZERO = '0';
 
+// danh cho viec sinh ma
+const string PREFIX_BN = "BN";
+const string PREFIX_PK = "PK";
+const int CODE_DIGITS = 4;
+
+
+int codeNumber(const string& code, const string& prefix){
+    if(code.size() <= prefix.size() || code.compare(0, prefix.size(), prefix) != 0) return 0;
+    string digits = code.substr(prefix.size());
+    if(digits.size() > 9) return 0;                      // qua dai, tranh tran so
+    for(char c : digits) if(c < '0' || c > '9') return 0;
+    return stoi(digits);
+}
+
+string makeCode(const string& prefix, int number){
+    stringstream ss;
+    ss << prefix << setw(CODE_DIGITS) << setfill(ZERO) << number;
+    return ss.str();
+}
+
 int getCurrentYear() {
     time_t now = time(nullptr);
     tm* ltm = localtime(&now);
@@ -351,6 +371,20 @@ string formatMoney(double x){
     return s;
 }
 
+
+// quet lai toan bo danh sach de lay max code hien tai sau do + 1
+// con 1 cach khac la dung bien toan cuc nhung dong thoi phai ghi bien do ra file.
+template <class T, class G> string nextCode(const List<T>& list, const string& prefix, G getCode){
+    int maxNumber = 0;
+    Node<T>* p = list.head;
+    while(p != nullptr){
+        int n = codeNumber(getCode(p->data), prefix);
+        if(n > maxNumber) maxNumber = n;
+        p = p->next;
+    }
+    return makeCode(prefix, maxNumber + 1);
+}
+
 typedef Node<BenhNhan>  NodeBN;
 typedef Node<PhieuKham> NodePK;
 typedef List<BenhNhan>  ListBN;
@@ -448,11 +482,13 @@ NodePK* findPK(const ListPK& listPK, const string& maPK){
 
 // INPUT DOI TUONG
 void inputBenhNhan(BenhNhan& b, const ListBN& listBN){
-    while(true){
-        b.maBN = inputString("Ma BN: ");
-        if(findBN(listBN, b.maBN) == nullptr) break;
-        cout << "Ma BN da ton tai" << BREAK_LINE;
-    }
+//    while(true){
+//        b.maBN = inputString("Ma BN: ");
+//        if(findBN(listBN, b.maBN) == nullptr) break;
+//        cout << "Ma BN da ton tai" << BREAK_LINE;
+//    }
+    b.maBN     = nextCode(listBN, PREFIX_BN, [](const BenhNhan& x){return x.maBN;});
+    cout << "Ma BN: " << b.maBN << " (Auto generate)" << BREAK_LINE;
     b.hoTen    = inputString("Ho ten: ");
     b.gioiTinh = inputString("Gioi tinh", {"Nam", "Nu"});
     b.namSinh  = inputInt("Nam sinh: ", MIN_YEAR, getCurrentYear()); // gioi han nam sinh tu 1900 - now
@@ -462,11 +498,14 @@ void inputBenhNhan(BenhNhan& b, const ListBN& listBN){
 }
 
 void inputPhieuKham(PhieuKham& k, const ListPK& listPK, const ListBN& listBN){
-    while(true){
-        k.maPK = inputString("Ma PK: ");
-        if(findPK(listPK, k.maPK) == nullptr) break;
-        cout << "Ma PK da ton tai" << BREAK_LINE;
-    }
+//    while(true){
+//        k.maPK = inputString("Ma PK: ");
+//        if(findPK(listPK, k.maPK) == nullptr) break;
+//        cout << "Ma PK da ton tai" << BREAK_LINE;
+//    }
+    // tu dong sinh ma phieu kham
+    k.maPK = nextCode(listPK, PREFIX_PK, [](const PhieuKham& x){ return x.maPK; });
+    cout << "Ma PK: " << k.maPK << " (Auto generate)" << BREAK_LINE;
     while(true){
         k.maBN = inputString("Ma BN: ");
         if(findBN(listBN, k.maBN) != nullptr) break;
