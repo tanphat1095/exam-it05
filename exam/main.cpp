@@ -30,6 +30,7 @@ const char SLASH = '/';
 const char ZERO = '0';
 const string GIOI_TINH[] = {"Nam", "Nu"};
 const string KHOA[] = {"Noi", "Ngoai", "Nhi", "San", "Mat", "TMH", "RHM", "Da lieu"};
+const double SECONDS_PER_DAY = 24 * 60 * 60;
 const int MAX_ITEM_PER_TRAN = 100; // so item toi da co the them voi moi transaction.
 
 // danh cho viec sinh ma
@@ -489,7 +490,7 @@ int printTableIf(const List<T>& list, const string (&headers)[N], const int (&wi
                 printRow(headers, widths);
                 printDivider(widths);
             }
-            toCells(p->data, cells);
+            toCells(p->data, cells);// overload, the hien tinh da hinh
             printRow(cells, widths);
             count++;
         }
@@ -793,7 +794,7 @@ void clearScreen(){
 }
 
 template <size_t N> int showMenu(const string& title, const string (&options)[N], const string& optionMessage = "Chon chuc nang: "){
-    cout << BREAK_LINE << "========== " << title << " ==========" << BREAK_LINE;
+    cout << BREAK_LINE << "========== " << title << " = =========" << BREAK_LINE;
     for(size_t i = 0; i < N; i++)
         cout << i + 1 << ". " << options[i] << BREAK_LINE;
     cout << "0. Quay lai / Thoat" << BREAK_LINE;
@@ -946,7 +947,7 @@ void requestSuccess(){
 
 void menuBenhNhan(ListBN& listBN, const ListPK& listPK){
     const string options[] = {
-        "Nhap danh sach benh nhan",
+        "Nhap / them benh nhan",
         "In danh sach benh nhan",
         "Sua thong tin benh nhan",
         "Xoa benh nhan",
@@ -1023,7 +1024,7 @@ void deletePK(ListPK& listPK){
 
 void menuPhieuKham(ListPK& listPK, const ListBN& listBN){
     const string options[] = {
-        "Nhap danh sach phieu kham",
+        "Nhap / them phieu kham",
         "In danh sach phieu kham",
         "Sua thong tin phieu kham",
         "Xoa phieu kham",
@@ -1052,69 +1053,131 @@ void printReportLine(const string& label, const string& value){
     cout << left << setw(32) << label << ": " << value << BREAK_LINE;
 }
 
-void printTongHop(const ListBN& listBN, const ListPK& listPK){
-    int soBN   = size(listBN);
-    int soPK   = size(listPK);
-    int soBHYT = countIf(listBN, [](const BenhNhan& b){ return b.bhyt; });
-    double tongTienKham  = sumOf(listPK, [](const PhieuKham& k){ return k.tienKham; });
-    double tongTienThuoc = sumOf(listPK, [](const PhieuKham& k){ return k.tienThuoc; });
-    double doanhThu      = tongTienKham + tongTienThuoc;
-    int namHienTai = getCurrentYear();
-    double tongTuoi = sumOf(listBN, [&](const BenhNhan& b){ return namHienTai - b.namSinh; });
+// ====TONG / TRUNG BINH / DEM======//
 
-    stringstream tuoiTB;
-    tuoiTB << fixed << setprecision(1) << (soBN > 0 ? tongTuoi / soBN : 0);
-
-    cout << "========== BAO CAO TONG HOP ==========" << BREAK_LINE;
-    printReportLine("So benh nhan", to_string(soBN));
-    printReportLine("So benh nhan co BHYT", to_string(soBHYT));
-    printReportLine("So phieu kham", to_string(soPK));
-    printReportLine("Tong tien kham", formatMoney(tongTienKham));
-    printReportLine("Tong tien thuoc", formatMoney(tongTienThuoc));
-    printReportLine("Tong doanh thu", formatMoney(doanhThu));
-    printReportLine("Doanh thu trung binh / phieu", formatMoney(soPK > 0 ? doanhThu / soPK : 0));
-    printReportLine("Tuoi trung binh benh nhan", tuoiTB.str());
+// nhap khoang ngay, nhap nguoc thi tu doi cho
+void inputKhoangNgay(int& tuNgay, int& denNgay){
+    tuNgay  = inputDate("Tu ngay");
+    denNgay = inputDate("Den ngay");
+    if(tuNgay > denNgay) swapItem(tuNgay, denNgay);
 }
 
+// doi ngay yyyyMMdd sang time_t de tinh khoang cach ngay
+time_t toTime(int date){
+    tm t = {};
+    t.tm_year = date / 10000 - TM_YEAR_BASE;
+    t.tm_mon  = date / 100 % 100 - 1;
+    t.tm_mday = date % 100;
+    t.tm_hour = 12; // giua ngay, tranh lech do gio mua he
+    return mktime(&t);
+}
+
+// so ngay tu tuNgay den denNgay, tinh ca 2 dau
+int soNgayGiua(int tuNgay, int denNgay){
+    return (int)lround(difftime(toTime(denNgay), toTime(tuNgay)) / SECONDS_PER_DAY) + 1;
+}
+
+// tong 1 loai tien (getTien) cua 1 benh nhan
+template <class F>
+double tongTienBN(const ListPK& listPK, const string& maBN, F getTien){
+    return sumOf(listPK, [&](const PhieuKham& k){ return k.maBN == maBN ? getTien(k) : 0.0; });
+}
+
+// doanh thu cac phieu kham trong [tuNgay, denNgay]
+double doanhThuKhoang(const ListPK& listPK, int tuNgay, int denNgay){
+    return sumOf(listPK, [&](const PhieuKham& k){
+        return k.ngayKham >= tuNgay && k.ngayKham <= denNgay ? tongTien(k) : 0.0; });
+}
 
 void menuTongTBDem(const ListBN& listBN, const ListPK& listPK){
     const string options[] = {
         "Dem so benh nhan",
         "Dem so benh nhan co BHYT",
-        "Dem so phieu kham",
-        "Tong tien kham",
-        "Tong tien thuoc",
-        "Tong doanh thu",
-        "Doanh thu trung binh / phieu",
-        "Tuoi trung binh benh nhan",
-        "In tat ca (bao cao tong hop)"
+        "Dem so benh nhan kham trong ngay",
+        "Tong tien kham cua 1 benh nhan",
+        "Tong tien thuoc cua 1 benh nhan",
+        "Tong tien kham + thuoc cua 1 benh nhan",
+        "Doanh thu trong khoang ngay",
+        "Doanh thu trong ngay",
+        "Doanh thu trung binh / ngay (trong khoang ngay)",
+        "Tien kham trung binh / benh nhan",
+        "Tien thuoc trung binh / benh nhan",
+        "Tien kham trung binh / lan kham cua tung benh nhan"
     };
-    int choice = showMenu("TONG / TRUNG BINH / DEM", options, "Chon yeu cau: ");
     int soBN = size(listBN);
-    int soPK = size(listPK);
-    double doanhThu = sumOf(listPK, [](const PhieuKham& k){ return k.tienKham + k.tienThuoc; });
-    switch(choice){
-        case 1: printReportLine("So benh nhan", to_string(soBN)); break;
-        case 2: printReportLine("So benh nhan co BHYT",
-                    to_string(countIf(listBN, [](const BenhNhan& b){ return b.bhyt; }))); break;
-        case 3: printReportLine("So phieu kham", to_string(soPK)); break;
-        case 4: printReportLine("Tong tien kham",
-                    formatMoney(sumOf(listPK, [](const PhieuKham& k){ return k.tienKham; }))); break;
-        case 5: printReportLine("Tong tien thuoc",
-                    formatMoney(sumOf(listPK, [](const PhieuKham& k){ return k.tienThuoc; }))); break;
-        case 6: printReportLine("Tong doanh thu", formatMoney(doanhThu)); break;
-        case 7: printReportLine("Doanh thu trung binh / phieu",
-                    formatMoney(soPK > 0 ? doanhThu / soPK : 0)); break;
-        case 8: {
-            int namHienTai = getCurrentYear();
-            double tongTuoi = sumOf(listBN, [&](const BenhNhan& b){ return namHienTai - b.namSinh; });
-            stringstream tuoiTB;
-            tuoiTB << fixed << setprecision(1) << (soBN > 0 ? tongTuoi / soBN : 0);
-            printReportLine("Tuoi trung binh benh nhan", tuoiTB.str());
-            break;
+    int choice;
+    do {
+        choice = showMenu("TONG / TRUNG BINH / DEM", options, "Chon yeu cau: ");
+        switch(choice){
+            case 1: printReportLine("So benh nhan", to_string(soBN)); break;
+            case 2: printReportLine("So benh nhan co BHYT",
+                        to_string(countIf(listBN, [](const BenhNhan& b){ return b.bhyt; }))); break;
+            case 3: {
+                int ngay = inputDate("Ngay kham");
+                // 1 benh nhan kham nhieu lan trong ngay van chi dem 1
+                int n = countIf(listBN, [&](const BenhNhan& b){
+                    return search(listPK, [&](const PhieuKham& k){
+                        return k.maBN == b.maBN && k.ngayKham == ngay;
+                    }) != nullptr;
+                });
+                printReportLine("So benh nhan kham ngay " + formatDate(ngay), to_string(n));
+                break;
+            }
+            case 4: {
+                string ma = inputMaBN(listBN);
+                printReportLine("Tong tien kham " + ma,
+                    formatMoney(tongTienBN(listPK, ma, [](const PhieuKham& k){ return k.tienKham; })));
+                break;
+            }
+            case 5: {
+                string ma = inputMaBN(listBN);
+                printReportLine("Tong tien thuoc " + ma,
+                    formatMoney(tongTienBN(listPK, ma, [](const PhieuKham& k){ return k.tienThuoc; })));
+                break;
+            }
+            case 6: {
+                string ma = inputMaBN(listBN);
+                printReportLine("Tong tien kham + thuoc " + ma,
+                    formatMoney(tongTienBN(listPK, ma, [](const PhieuKham& k){ return tongTien(k); })));
+                break;
+            }
+            case 7: {
+                int tuNgay, denNgay;
+                inputKhoangNgay(tuNgay, denNgay);
+                printReportLine("Doanh thu " + formatDate(tuNgay) + " - " + formatDate(denNgay),
+                    formatMoney(doanhThuKhoang(listPK, tuNgay, denNgay)));
+                break;
+            }
+            case 8: {
+                int ngay = inputDate("Ngay");
+                printReportLine("Doanh thu ngay " + formatDate(ngay),
+                    formatMoney(doanhThuKhoang(listPK, ngay, ngay)));
+                break;
+            }
+            case 9: {
+                int tuNgay, denNgay;
+                inputKhoangNgay(tuNgay, denNgay);
+                int soNgay = soNgayGiua(tuNgay, denNgay);
+                printReportLine("So ngay", to_string(soNgay));
+                printReportLine("Doanh thu trung binh / ngay",
+                    formatMoney(doanhThuKhoang(listPK, tuNgay, denNgay) / soNgay));
+                break;
+            }
+            case 10: printReportLine("Tien kham trung binh / benh nhan",
+                        formatMoney(soBN > 0 ? sumOf(listPK, [](const PhieuKham& k){ return k.tienKham; }) / soBN : 0)); break;
+            case 11: printReportLine("Tien thuoc trung binh / benh nhan",
+                        formatMoney(soBN > 0 ? sumOf(listPK, [](const PhieuKham& k){ return k.tienThuoc; }) / soBN : 0)); break;
+            case 12:
+                duyet(listBN, [&](const BenhNhan& b){
+                    int soLan = countPKOfBN(listPK, b.maBN);
+                    double tong = tongTienBN(listPK, b.maBN, [](const PhieuKham& k){ return k.tienKham; });
+                    printReportLine(b.maBN + " - " + b.hoTen,
+                        soLan > 0 ? formatMoney(tong / soLan) + " (" + to_string(soLan) + " lan)" : "Chua kham");
+                });
+                break;
         }
-        case 9: printTongHop(listBN, listPK); break;
-    }
+        if(choice != 0) requestSuccess();
+    } while(choice != 0);
 }
 
 // ====THONG KE THEO DIEU KIEN======//
@@ -1181,6 +1244,7 @@ void thongKeKhoangNgay(const ListPK& listPK){
     printReportLine("Doanh thu", formatMoney(tien));
 }
 
+// Yeu cau thong ke theo dieu kien.
 void thongKeDieuKien(const ListBN& listBN, const ListPK& listPK){
     const string options[] = {
         "So benh nhan theo gioi tinh",
@@ -1190,32 +1254,35 @@ void thongKeDieuKien(const ListBN& listBN, const ListPK& listPK){
         "So lan kham / chi phi theo benh nhan",
         "Phieu kham trong khoang ngay"
     };
-    int choice = showMenu("THONG KE THEO DIEU KIEN", options, "Chon loai thong ke: ");
-    switch(choice){
-        case 1: thongKeGioiTinh(listBN); break;
-        case 2: thongKeNhomTuoi(listBN); break;
-        case 3: thongKeKhoa(listPK); break;
-        case 4: thongKeThang(listPK); break;
-        case 5: thongKeBenhNhan(listBN, listPK); break;
-        case 6: thongKeKhoangNgay(listPK); break;
-    }
+    int choice;
+    do {
+        choice = showMenu("THONG KE THEO DIEU KIEN", options, "Chon loai thong ke: ");
+        switch(choice){
+            case 1: thongKeGioiTinh(listBN); break;
+            case 2: thongKeNhomTuoi(listBN); break;
+            case 3: thongKeKhoa(listPK); break;
+            case 4: thongKeThang(listPK); break;
+            case 5: thongKeBenhNhan(listBN, listPK); break;
+            case 6: thongKeKhoangNgay(listPK); break;
+        }
+        if(choice != 0) requestSuccess();
+    } while(choice != 0);
 }
 
 
-void menuThongKe(const ListBN& listBN, const ListPK& listPK){
+// tim phan tu lon nhat / nho nhat
+void menuMaxMin(const ListBN& listBN, const ListPK& listPK){
     const string options[] = {
         "Benh nhan lon tuoi nhat",
         "Benh nhan tre tuoi nhat",
         "Phieu kham co tong tien cao nhat",
         "Phieu kham co tong tien thap nhat",
         "Phieu kham gan day nhat",
-        "Phieu kham lau nhat",
-        "Tong / trung binh / dem",
-        "Thong ke theo dieu kien"
+        "Phieu kham lau nhat"
     };
     int choice;
     do {
-        choice = showMenu("THONG KE", options);
+        choice = showMenu("LON NHAT / NHO NHAT", options);
         switch(choice){
             case 1: printBest(listBN, HEADER_BN, COL_WIDTH_BN, [](const BenhNhan& a, const BenhNhan& b){
                         return a.namSinh < b.namSinh;
@@ -1235,8 +1302,6 @@ void menuThongKe(const ListBN& listBN, const ListPK& listPK){
             case 6: printBest(listPK, HEADER_PK, COL_WIDTH_PK, [](const PhieuKham& a, const PhieuKham& b){
                         return a.ngayKham < b.ngayKham;
                     }); break;
-            case 7: menuTongTBDem(listBN, listPK); break;
-            case 8: thongKeDieuKien(listBN, listPK); break;
         }
         if(choice != 0) requestSuccess();
     } while(choice != 0);
@@ -1249,18 +1314,33 @@ int main(int argc, const char * argv[]) {
     ListPK listPK;
     init(listBN);
     init(listPK);
-    // xem cac file nhu 1 loai database de luu tru du lieu cua phong kham.
+    // xem cac file nhu 1 loai database de luu tru du lieu cua phong kham. Moi file luu tru 1 loai doi tuong.
     loadAll(listBN, listPK); // LOAD TU FILE LEN.
     
     // root menu
-    const string options[] = {"Quan ly benh nhan", "Quan ly phieu kham", "Thong ke"};
+    const string options[] = {
+        "Quan ly benh nhan",
+        "Quan ly phieu kham",
+        "Tim lon nhat / nho nhat",
+        "Tong / trung binh / dem",
+        "Thong ke theo dieu kien"
+    };
     int choice;
     do {
         choice = showMenu("QUAN LY PHONG KHAM", options);
         switch(choice){
+            // Nhap, in danh sach doi tuong, doc va luu file
+            // Them ( dung chung chuc nang nhap danh sach), sua xoa doi tuong.
+            // Tim kiem doi tuong.
+            // Sap xep doi tuong.
             case 1: menuBenhNhan(listBN, listPK); break;
             case 2: menuPhieuKham(listPK, listBN); break;
-            case 3: menuThongKe(listBN, listPK); break;
+            // Tim phan tu lon nhat, nho nhat
+            case 3: menuMaxMin(listBN, listPK); break;
+            // Tinh tong, trung binh, dem
+            case 4: menuTongTBDem(listBN, listPK); break;
+            // Thong ke theo dieu kien
+            case 5: thongKeDieuKien(listBN, listPK); break;
         }
     } while(choice != 0);
 
