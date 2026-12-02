@@ -1064,23 +1064,21 @@ void inputKhoangNgay(int& tuNgay, int& denNgay){
     if(tuNgay > denNgay) swapItem(tuNgay, denNgay);
 }
 
-// doi ngay yyyyMMdd sang so thu tu ngay (thuat toan days-from-civil)
+// so ngay tu 01/01/MIN_YEAR den ngay date (yyyyMMdd)
 // khong dung mktime vi tren Windows mktime khong ho tro ngay truoc 1970
-long long toDayNumber(int date){
+int toDayNumber(int date){
     int y = date / 10000;
     int m = date / 100 % 100;
     int d = date % 100;
-    if(m <= 2) y--;                                         // coi thang 1, 2 la thang cuoi cua nam truoc
-    long long era = (y >= 0 ? y : y - 399) / 400;           // chu ky 400 nam
-    long long yoe = y - era * 400;                          // nam trong chu ky [0, 399]
-    long long doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1; // ngay trong nam, tinh tu 1/3
-    long long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;  // ngay trong chu ky
-    return era * 146097 + doe;
+    int days = d;
+    for(int i = MIN_YEAR; i < y; i++) days += isLeapYear(i) ? 366 : 365; // cac nam truoc
+    for(int i = 1; i < m; i++) days += daysInMonth(i, y);                // cac thang truoc trong nam
+    return days;
 }
 
 // so ngay tu tuNgay den denNgay, tinh ca 2 dau
 int soNgayGiua(int tuNgay, int denNgay){
-    return (int)(toDayNumber(denNgay) - toDayNumber(tuNgay)) + 1;
+    return toDayNumber(denNgay) - toDayNumber(tuNgay) + 1;
 }
 
 // tong 1 loai tien (getTien) cua 1 benh nhan
