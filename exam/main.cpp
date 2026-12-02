@@ -6,6 +6,9 @@
 //  Qui uoc dat ten theo camelStyle
 //
 
+// tat canh bao C4996 (localtime unsafe) cua Visual Studio, neu khong se bao loi khi bat SDL checks
+#define _CRT_SECURE_NO_WARNINGS
+
 #include <iostream>
 #include <string>
 #include <iomanip>
@@ -30,7 +33,6 @@ const char SLASH = '/';
 const char ZERO = '0';
 const string GIOI_TINH[] = {"Nam", "Nu"};
 const string KHOA[] = {"Noi", "Ngoai", "Nhi", "San", "Mat", "TMH", "RHM", "Da lieu"};
-const double SECONDS_PER_DAY = 24 * 60 * 60;
 const int MAX_ITEM_PER_TRAN = 100; // so item toi da co the them voi moi transaction.
 
 // danh cho viec sinh ma
@@ -1062,19 +1064,23 @@ void inputKhoangNgay(int& tuNgay, int& denNgay){
     if(tuNgay > denNgay) swapItem(tuNgay, denNgay);
 }
 
-// doi ngay yyyyMMdd sang time_t de tinh khoang cach ngay
-time_t toTime(int date){
-    tm t = {};
-    t.tm_year = date / 10000 - TM_YEAR_BASE;
-    t.tm_mon  = date / 100 % 100 - 1;
-    t.tm_mday = date % 100;
-    t.tm_hour = 12; // giua ngay, tranh lech do gio mua he
-    return mktime(&t);
+// doi ngay yyyyMMdd sang so thu tu ngay (thuat toan days-from-civil)
+// khong dung mktime vi tren Windows mktime khong ho tro ngay truoc 1970
+long long toDayNumber(int date){
+    int y = date / 10000;
+    int m = date / 100 % 100;
+    int d = date % 100;
+    if(m <= 2) y--;                                         // coi thang 1, 2 la thang cuoi cua nam truoc
+    long long era = (y >= 0 ? y : y - 399) / 400;           // chu ky 400 nam
+    long long yoe = y - era * 400;                          // nam trong chu ky [0, 399]
+    long long doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1; // ngay trong nam, tinh tu 1/3
+    long long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;  // ngay trong chu ky
+    return era * 146097 + doe;
 }
 
 // so ngay tu tuNgay den denNgay, tinh ca 2 dau
 int soNgayGiua(int tuNgay, int denNgay){
-    return (int)lround(difftime(toTime(denNgay), toTime(tuNgay)) / SECONDS_PER_DAY) + 1;
+    return (int)(toDayNumber(denNgay) - toDayNumber(tuNgay)) + 1;
 }
 
 // tong 1 loai tien (getTien) cua 1 benh nhan
