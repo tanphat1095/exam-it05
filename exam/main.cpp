@@ -35,6 +35,13 @@ const string GIOI_TINH[] = {"Nam", "Nu"};
 const string KHOA[] = {"Noi", "Ngoai", "Nhi", "San", "Mat", "TMH", "RHM", "Da lieu"};
 const int MAX_ITEM_PER_TRAN = 100; // so item toi da co the them voi moi transaction.
 
+// do dai toi da (so ky tu) khi nhap, dung luon lam do rong cot khi in bang
+const int MAX_HO_TEN = 22;
+const int MAX_SDT = 11;
+const int MAX_DIA_CHI = 20;
+const int MAX_BAC_SI = 18;
+const int MAX_CHAN_DOAN = 18;
+
 // danh cho viec sinh ma
 const string PREFIX_BN = "BN";
 const string PREFIX_PK = "PK";
@@ -262,21 +269,69 @@ template <class T> void copyList(const List<T>& src, List<T>& dst){
     duyet(src, [&](const T& x){ insertLast(dst, getNode(x)); });
 }
 
-string inputString(const string& message){
+// ====XU LY CHUOI UTF-8======//
+// chu co dau (UTF-8) chiem 2-3 byte/ky tu, nen s.size() la so byte chu khong phai so ky tu
+
+// so byte cua ky tu UTF-8 bat dau tai vi tri i, dua vao byte dau tien
+size_t utf8CharBytes(const string& s, size_t i){
+    unsigned char c = (unsigned char)s[i];
+    size_t len = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    if(i + len > s.size()) len = s.size() - i;
+    return len;
+}
+
+// dau thanh dang to hop (U+0300..U+036F) dinh vao chu truoc, khong chiem cot
+bool isCombiningMark(const string& s, size_t i){
+    unsigned char c = (unsigned char)s[i];
+    return c == 0xCC || (c == 0xCD && i + 1 < s.size() && (unsigned char)s[i + 1] <= 0xAF);
+}
+
+// so ky tu hien thi tren man hinh
+int displayLength(const string& s){
+    int count = 0;
+    for(size_t i = 0; i < s.size(); i += utf8CharBytes(s, i))
+        if(!isCombiningMark(s, i)) count++;
+    return count;
+}
+
+// cat chuoi con toi da maxLength KY TU (khong cat giua 1 chu co dau)
+string truncateText(const string& s, int maxLength){
+    int count = 0;
+    size_t i = 0;
+    while(i < s.size()){
+        if(!isCombiningMark(s, i)){          // dau thanh to hop di theo chu truoc, khong tinh
+            if(count == maxLength) break;
+            count++;
+        }
+        i += utf8CharBytes(s, i);
+    }
+    if(i == s.size()) return s;              // khong bi cat
+    size_t last = s.find_last_not_of(WHITESPACE_CHAR, i - 1);
+    return last == string::npos ? "" : s.substr(0, last + 1); // bo khoang trang thua o cuoi sau khi cat
+}
+
+// maxLength = 0 nghia la khong gioi han do dai
+string inputString(const string& message, int maxLength = 0){
     string s;
     while(true){
         cout << message;
         if(!getline(cin, s)) exit(0);
         size_t first = s.find_first_not_of(WHITESPACE_CHAR);
-        if(first != string::npos){
-            size_t last = s.find_last_not_of(WHITESPACE_CHAR);
-            string result = s.substr(first, last - first + 1);
-            if(result.find(SEPARATOR) == string::npos) return result;
+        if(first == string::npos){
+            cout << "Khong duoc de trong" << BREAK_LINE;
+            continue;
+        }
+        size_t last = s.find_last_not_of(WHITESPACE_CHAR);
+        string result = s.substr(first, last - first + 1);
+        if(result.find(SEPARATOR) != string::npos){
             cout << "Khong duoc chua ky tu '" << SEPARATOR << "'" << BREAK_LINE;
             continue;
         }
-
-       cout << "Khong duoc de trong" << BREAK_LINE;
+        if(maxLength > 0 && displayLength(result) > maxLength){
+            cout << "Toi da " << maxLength << " ky tu (dang nhap " << displayLength(result) << ")" << BREAK_LINE;
+            continue;
+        }
+        return result;
     }
 }
 
@@ -434,11 +489,11 @@ typedef List<PhieuKham> ListPK;
 
 const int COL_COUNT_BN = 7;
 const string HEADER_BN[COL_COUNT_BN] = {"Ma BN", "Ho ten", "GT", "Nam sinh", "SDT", "Dia chi", "BHYT"};
-const int COL_WIDTH_BN[COL_COUNT_BN]    = { 6, 22, 4, 8, 11, 20, 5};
+const int COL_WIDTH_BN[COL_COUNT_BN]    = { 6, MAX_HO_TEN, 4, 8, MAX_SDT, MAX_DIA_CHI, 5};
 
 const int COL_COUNT_PK = 9;
 const string HEADER_PK[COL_COUNT_PK] = {"Ma PK", "Ma BN", "Bac si", "Khoa", "Chan doan", "Ngay kham", "Tien kham", "Tien thuoc", "Tong"};
-const int COL_WIDTH_PK[COL_COUNT_PK]    = { 6, 6, 18, 12, 18, 10, 10, 10, 10};
+const int COL_WIDTH_PK[COL_COUNT_PK]    = { 6, 6, MAX_BAC_SI, 12, MAX_CHAN_DOAN, 10, 10, 10, 10};
 
 // in BenhNhan
 void toCells(const BenhNhan& b, string (&cells)[COL_COUNT_BN]){
@@ -471,10 +526,19 @@ template <size_t N> void printDivider(const int (&widths)[N]){
     cout << BREAK_LINE;
 }
 
+// cat/chen khoang trang de chuoi vua dung width KY TU (khong phai width byte)
+// setw va substr dem theo byte nen chu co dau (UTF-8, 2-3 byte/ky tu) lam vo bang
+string fitCell(const string& s, int width){
+    string result = truncateText(s, width);
+    for(char& c : result) if(c == '\t') c = ' '; // tab hien thi rong toi 8 cot, doi thanh khoang trang
+    result.append(width - displayLength(result), ' ');
+    return result;
+}
+
 template <size_t N> void printRow(const string (&cells)[N], const int (&widths)[N]){
     cout << "|";
     for(size_t i = 0; i < N; i++)
-        cout << " " << left << setw(widths[i]) << cells[i].substr(0, widths[i]) << " |";
+        cout << " " << fitCell(cells[i], widths[i]) << " |";
     cout << BREAK_LINE;
 }
 
@@ -598,11 +662,11 @@ void inputBenhNhan(BenhNhan& b, const ListBN& listBN){
 
     b.maBN     = nextCode(listBN, PREFIX_BN, [](const BenhNhan& x){return x.maBN;});
     cout << "Ma BN: " << b.maBN << " (Auto generate)" << BREAK_LINE;
-    b.hoTen    = inputString("Ho ten: ");
+    b.hoTen    = inputString("Ho ten: ", MAX_HO_TEN);
     b.gioiTinh = inputString("Gioi tinh", GIOI_TINH);
     b.namSinh  = inputInt("Nam sinh: ", MIN_YEAR, getCurrentYear()); // gioi han nam sinh tu 1900 - now
-    b.sdt      = inputString("SDT: ");
-    b.diaChi   = inputString("Dia chi: ");
+    b.sdt      = inputString("SDT: ", MAX_SDT);
+    b.diaChi   = inputString("Dia chi: ", MAX_DIA_CHI);
     b.bhyt     = inputBool("Co BHYT?");
 }
 
@@ -611,9 +675,9 @@ void inputPhieuKham(PhieuKham& k, const ListPK& listPK, const ListBN& listBN){
     k.maPK = nextCode(listPK, PREFIX_PK, [](const PhieuKham& x){ return x.maPK; });
     cout << "Ma PK: " << k.maPK << " (Auto generate)" << BREAK_LINE;
     k.maBN      = inputMaBN(listBN);
-    k.bacSi     = inputString("Bac si: ");
+    k.bacSi     = inputString("Bac si: ", MAX_BAC_SI);
     k.khoa      = inputString("Khoa", KHOA);
-    k.chanDoan  = inputString("Chan doan: ");
+    k.chanDoan  = inputString("Chan doan: ", MAX_CHAN_DOAN);
     k.ngayKham  = inputNgayKham();
     k.tienKham  = inputDouble("Tien kham: ");
     k.tienThuoc = inputDouble("Tien thuoc: ");
@@ -697,13 +761,14 @@ bool parseLine(const string& line, BenhNhan& b){
     if(!splitLine(line, f)) return false;
     b.maBN = f[0];
     if(!normalizeCode(b.maBN)) return false;
-    b.hoTen = f[1];
+    // cac truong chuoi dai qua gioi han nhap thi cat bot cho giong khi nhap tu ban phim
+    b.hoTen = truncateText(f[1], MAX_HO_TEN);
     if(b.hoTen.empty()) return false;
     b.gioiTinh = matchValue(f[2], GIOI_TINH);
     if(b.gioiTinh.empty()) return false;
     if(!parseInt(f[3], b.namSinh) || b.namSinh < MIN_YEAR || b.namSinh > getCurrentYear()) return false;
-    b.sdt = f[4];
-    b.diaChi = f[5];
+    b.sdt = truncateText(f[4], MAX_SDT);
+    b.diaChi = truncateText(f[5], MAX_DIA_CHI);
     if(f[6] != "0" && f[6] != "1") return false;
     b.bhyt = (f[6] == "1");
     return true;
@@ -725,10 +790,10 @@ bool parseLine(const string& line, PhieuKham& k){
     k.maPK = f[0];
     k.maBN = f[1];
     if(!normalizeCode(k.maPK) || !normalizeCode(k.maBN)) return false;
-    k.bacSi = f[2];
+    k.bacSi = truncateText(f[2], MAX_BAC_SI);
     k.khoa = matchValue(f[3], KHOA);
     if(k.bacSi.empty() || k.khoa.empty()) return false;
-    k.chanDoan = f[4];
+    k.chanDoan = truncateText(f[4], MAX_CHAN_DOAN);
     if(!parseInt(f[5], k.ngayKham)) return false;
     if(!isValidDate(k.ngayKham % 100, k.ngayKham / 100 % 100, k.ngayKham / 10000)) return false;
     if(!parseDouble(f[6], k.tienKham) || !parseDouble(f[7], k.tienThuoc)) return false;
@@ -821,11 +886,11 @@ void editBN(ListBN& listBN){
         printTableIf(listBN, HEADER_BN, COL_WIDTH_BN, [&](const BenhNhan& x){ return x.maBN == ma; });
         choice = showMenu("SUA BENH NHAN " + ma, fields, "Chon thong tin can sua: ");
         switch(choice){
-            case 1: b.hoTen    = inputString("Ho ten: "); break;
+            case 1: b.hoTen    = inputString("Ho ten: ", MAX_HO_TEN); break;
             case 2: b.gioiTinh = inputString("Gioi tinh", GIOI_TINH); break;
             case 3: b.namSinh  = inputInt("Nam sinh: ", MIN_YEAR, getCurrentYear()); break;
-            case 4: b.sdt      = inputString("SDT: "); break;
-            case 5: b.diaChi   = inputString("Dia chi: "); break;
+            case 4: b.sdt      = inputString("SDT: ", MAX_SDT); break;
+            case 5: b.diaChi   = inputString("Dia chi: ", MAX_DIA_CHI); break;
             case 6: b.bhyt     = inputBool("Co BHYT?"); break;
         }
         if(choice != 0) changed = true;
@@ -993,9 +1058,9 @@ void editPK(ListPK& listPK, const ListBN& listBN){
         choice = showMenu("SUA PHIEU KHAM " + ma, fields, "Chon thong tin can sua: ");
         switch(choice){
             case 1: k.maBN      = inputMaBN(listBN); break;
-            case 2: k.bacSi     = inputString("Bac si: "); break;
+            case 2: k.bacSi     = inputString("Bac si: ", MAX_BAC_SI); break;
             case 3: k.khoa      = inputString("Khoa", KHOA); break;
-            case 4: k.chanDoan  = inputString("Chan doan: "); break;
+            case 4: k.chanDoan  = inputString("Chan doan: ", MAX_CHAN_DOAN); break;
             case 5: k.ngayKham  = inputNgayKham(); break;
             case 6: k.tienKham  = inputDouble("Tien kham: "); break;
             case 7: k.tienThuoc = inputDouble("Tien thuoc: "); break;
