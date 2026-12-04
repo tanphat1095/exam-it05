@@ -268,7 +268,7 @@ template <class T> void copyList(const List<T>& src, List<T>& dst){
     init(dst);
     duyet(src, [&](const T& x){ insertLast(dst, getNode(x)); });
 }
-
+    
 // ====XU LY CHUOI UTF-8======//
 // chu co dau (UTF-8) chiem 2-3 byte/ky tu, nen s.size() la so byte chu khong phai so ky tu
 
@@ -815,6 +815,9 @@ template <class T> bool saveFile(const List<T>& list, const string& fileName){
 }
 
 template <class T, class A> int loadFile(List<T>& list, const string& fileName, A accept){
+    
+    // ifstream/ofstream tu dong file khi ket thuc ham
+    //RALL: Resource Acquisition Is Initialization.
     ifstream in(fileName);
     if(!in){
         cout << "Chua co file " << fileName << BREAK_LINE;
